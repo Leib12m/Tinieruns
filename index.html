@@ -93,7 +93,7 @@ let gameState = 'playing'; // 'playing', 'won', 'lost'
 let lastTime = 0;
 
 // Jugador
-const player = { x: 400, y: 250, radius: 12, speed: 280, color: '#61d8ff' };
+const player = { x: 400, y: 250, radius: 12, speed: 280, color: 'rgb(0, 255, 0)' };
 
 // Recuadro de escape (Meta)
 const goal = { x: 680, y: 40, width: 80, height: 80, active: false };
@@ -124,7 +124,7 @@ function spawnEnemies(count) {
       radius: 10 + Math.random() * 6,
       vx: Math.cos(angle) * speed,
       vy: Math.sin(angle) * speed,
-      color: '#ff4769'
+      color: 'rgb(255, 0, 0)'
     });
   }
 }
@@ -214,10 +214,41 @@ function update(dt) {
     }
   }
 }
+function crearPatronPradera() {
+  const tile = document.createElement('canvas');
+  tile.width = 32;
+  tile.height = 32;
+  const tctx = tile.getContext('2d');
+
+  // Color base del césped
+  tctx.fillStyle = '#6abe30';
+  tctx.fillRect(0, 0, 32, 32);
+
+  // Cuadrícula sutil en tablero de ajedrez
+  tctx.fillStyle = '#5eb028';
+  tctx.fillRect(0, 0, 16, 16);
+  tctx.fillRect(16, 16, 16, 16);
+
+  // Píxeles de luz (briznas claras)
+  tctx.fillStyle = '#99e550';
+  tctx.fillRect(4, 6, 4, 4);
+  tctx.fillRect(20, 22, 4, 4);
+
+  // Píxeles de sombra (briznas oscuras)
+  tctx.fillStyle = '#4b9422';
+  tctx.fillRect(10, 12, 4, 4);
+  tctx.fillRect(24, 8, 4, 4);
+
+  return ctx.createPattern(tile, 'repeat');
+}
+
+const patronSuelo = crearPatronPradera();
+
+
 
 function draw() {
-  // Limpiar pantalla con leve estela
-  ctx.fillStyle = 'rgba(9, 14, 29, 0.45)';
+  // Estas dos líneas son las que dibujan el suelo y borran el fotograma anterior:
+  ctx.fillStyle = patronSuelo;
   ctx.fillRect(0, 0, canvas.width, canvas.height);
 
   // Dibujar recuadro de escape
