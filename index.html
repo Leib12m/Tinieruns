@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Tinieruns</title>
+<title>NEON ESCAPE · SURVIVAL</title>
 <style>
   :root {
     --bg: #060913;
@@ -48,7 +48,7 @@
     border: 1px solid #293c5e;
     border-top: none;
     border-radius: 0 0 12px 12px;
-    box-shadow: 0 10px 30px rgba(105, 105, 105, 0.986);
+    box-shadow: 0 10px 30px rgba(0,0,0,0.8);
     max-width: 95vw;
     display: block;
   }
@@ -78,7 +78,7 @@
 </header>
 
 <canvas id="gameCanvas" width="800" height="500"></canvas>
-<div class="controls-hint">Usa las <b>Flechas</b> o <b>W A S D</b> para moverte. Esquiva los enemigos rojos hasta que se abra la salida verde.</div>
+<div class="controls-hint">Usa las <b>Flechas</b> o <b>W A S D</b> para moverte. Esquiva al enemigo perseguidor hasta que se abra la salida verde.</div>
 
 <script>
 const canvas = document.getElementById('gameCanvas');
@@ -87,9 +87,9 @@ const timerEl = document.getElementById('timer');
 const statusEl = document.getElementById('status');
 
 // Configuración del juego
-const SURVIVAL_TIME = 15.0; // Segundos necesarios para abrir la meta
+const SURVIVAL_TIME = 15.0;
 let timeLeft = SURVIVAL_TIME;
-let gameState = 'playing'; // 'playing', 'won', 'lost'
+let gameState = 'playing';
 let lastTime = 0;
 
 // Jugador
@@ -98,35 +98,29 @@ const player = { x: 400, y: 250, radius: 12, speed: 280, color: 'rgb(0, 255, 0)'
 // Recuadro de escape (Meta)
 const goal = { x: 680, y: 40, width: 80, height: 80, active: false };
 
-// Enemigos que rebotan
-let enemies = [];
+// Enemigo perseguidor único
+let chaser = null;
 
 // Controles
 const keys = {};
 window.addEventListener('keydown', e => keys[e.key.toLowerCase()] = true);
 window.addEventListener('keyup', e => keys[e.key.toLowerCase()] = false);
 
-function spawnEnemies(count) {
-  enemies = [];
-  for (let i = 0; i < count; i++) {
-    let ex, ey;
-    // Evitar que aparezcan encima del jugador al inicio
-    do {
-      ex = Math.random() * (canvas.width - 40) + 20;
-      ey = Math.random() * (canvas.height - 40) + 20;
-    } while (Math.hypot(ex - player.x, ey - player.y) < 150);
+function spawnChaser() {
+  let ex, ey;
+  // Generar lejos del jugador al inicio
+  do {
+    ex = Math.random() * (canvas.width - 40) + 20;
+    ey = Math.random() * (canvas.height - 40) + 20;
+  } while (Math.hypot(ex - player.x, ey - player.y) < 220);
 
-    const angle = Math.random() * Math.PI * 2;
-    const speed = 150 + Math.random() * 120;
-    enemies.push({
-      x: ex,
-      y: ey,
-      radius: 10 + Math.random() * 6,
-      vx: Math.cos(angle) * speed,
-      vy: Math.sin(angle) * speed,
-      color: 'rgb(255, 0, 0)'
-    });
-  }
+  chaser = {
+    x: ex,
+    y: ey,
+    radius: 15,
+    speed: 195, // Un poco más lento que el jugador (280) para que puedas esquivarlo
+    color: 'rgb(255, 0, 0)'
+  };
 }
 
 function resetGame() {
@@ -137,7 +131,7 @@ function resetGame() {
   gameState = 'playing';
   statusEl.textContent = '¡SOBREVIVE!';
   statusEl.style.color = '#61d8ff';
-  // Colocar la meta en una esquina aleatoria
+
   const corners = [
     { x: 30, y: 30 },
     { x: canvas.width - 110, y: 30 },
@@ -148,7 +142,7 @@ function resetGame() {
   goal.x = chosen.x;
   goal.y = chosen.y;
   
-  spawnEnemies(8); // Número de enemigos iniciales
+  spawnChaser();
 }
 
 function update(dt) {
@@ -161,7 +155,7 @@ function update(dt) {
       timeLeft = 0;
       goal.active = true;
       statusEl.textContent = '¡VE AL RECUADRO VERDE!';
-      statusEl.style.color = 'rgb(0,255,0)';
+      statusEl.style.color = '#00ff88';
     }
     timerEl.textContent = timeLeft.toFixed(1);
   }
@@ -179,23 +173,24 @@ function update(dt) {
     player.y += (dy / length) * player.speed * dt;
   }
 
-  // Mantener jugador dentro del mapa
   player.x = Math.max(player.radius, Math.min(canvas.width - player.radius, player.x));
   player.y = Math.max(player.radius, Math.min(canvas.height - player.radius, player.y));
 
-  // 3. Mover enemigos y rebotar en paredes
-  for (let en of enemies) {
-    en.x += en.vx * dt;
-    en.y += en.vy * dt;
+  // 3. Persecución del enemigo hacia el jugador
+  if (chaser) {
+    const dirX = player.x - chaser.x;
+    const dirY = player.y - chaser.y;
+    const dist = Math.hypot(dirX, dirY);
 
-    if (en.x - en.radius < 0 || en.x + en.radius > canvas.width) en.vx *= -1;
-    if (en.y - en.radius < 0 || en.y + en.radius > canvas.height) en.vy *= -1;
+    if (dist > 0) {
+      chaser.x += (dirX / dist) * chaser.speed * dt;
+      chaser.y += (dirY / dist) * chaser.speed * dt;
+    }
 
     // Comprobar choque con jugador
-    const dist = Math.hypot(player.x - en.x, player.y - en.y);
-    if (dist < player.radius + en.radius) {
+    if (dist < player.radius + chaser.radius) {
       gameState = 'lost';
-      statusEl.textContent = '¡TE HAN TOCADO!';
+      statusEl.textContent = '¡TE HAN ATRAPADO!';
       statusEl.style.color = '#ff4769';
     }
   }
@@ -214,27 +209,24 @@ function update(dt) {
     }
   }
 }
+
 function crearPatronPradera() {
   const tile = document.createElement('canvas');
   tile.width = 32;
   tile.height = 32;
   const tctx = tile.getContext('2d');
 
-  // Color base del césped
   tctx.fillStyle = '#6abe30';
   tctx.fillRect(0, 0, 32, 32);
 
-  // Cuadrícula sutil en tablero de ajedrez
   tctx.fillStyle = '#5eb028';
   tctx.fillRect(0, 0, 16, 16);
   tctx.fillRect(16, 16, 16, 16);
 
-  // Píxeles de luz (briznas claras)
   tctx.fillStyle = '#99e550';
   tctx.fillRect(4, 6, 4, 4);
   tctx.fillRect(20, 22, 4, 4);
 
-  // Píxeles de sombra (briznas oscuras)
   tctx.fillStyle = '#4b9422';
   tctx.fillRect(10, 12, 4, 4);
   tctx.fillRect(24, 8, 4, 4);
@@ -244,10 +236,7 @@ function crearPatronPradera() {
 
 const patronSuelo = crearPatronPradera();
 
-
-
 function draw() {
-  // Estas dos líneas son las que dibujan el suelo y borran el fotograma anterior:
   ctx.fillStyle = patronSuelo;
   ctx.fillRect(0, 0, canvas.width, canvas.height);
 
@@ -267,14 +256,14 @@ function draw() {
   ctx.strokeRect(goal.x, goal.y, goal.width, goal.height);
   ctx.restore();
 
-  // Dibujar enemigos
-  for (let en of enemies) {
+  // Dibujar enemigo perseguidor
+  if (chaser) {
     ctx.save();
     ctx.beginPath();
-    ctx.arc(en.x, en.y, en.radius, 0, Math.PI * 2);
-    ctx.fillStyle = en.color;
+    ctx.arc(chaser.x, chaser.y, chaser.radius, 0, Math.PI * 2);
+    ctx.fillStyle = chaser.color;
     ctx.shadowBlur = 15;
-    ctx.shadowColor = en.color;
+    ctx.shadowColor = chaser.color;
     ctx.fill();
     ctx.restore();
   }
@@ -312,7 +301,6 @@ function gameLoop(timestamp) {
   requestAnimationFrame(gameLoop);
 }
 
-// Iniciar juego
 resetGame();
 requestAnimationFrame(gameLoop);
 </script>
