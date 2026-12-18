@@ -12,11 +12,11 @@ jobs:
       - name: Descargar codigo
         uses: actions/checkout@v4
 
-      - name: Instalar y subir con Butler
+      - name: Instalar Butler
+        uses: remarkablegames/setup-butler@v3
+
+      - name: Subir a itch.io
         env:
           BUTLER_API_KEY: ${{ secrets.BUTLER_API_KEY }}
-        run: |
-          curl -L -o butler.zip https://itch.zone
-          unzip butler.zip
-          chmod +x butler
-          ./butler push ./ leib12m/tinieruns:html5
+        run: butler push ./ leib12m/tinieruns:html5
+
