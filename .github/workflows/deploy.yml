@@ -18,5 +18,5 @@ jobs:
           butlerApiKey: ${{ secrets.BUTLER_API_KEY }}
           gameData: ./
           itchUsername: Leib12m
-          itchGameId: https://leib12m.itch.io/tinieruns
+          itchGameId: tinieruns
           buildChannel: html5
