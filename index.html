@@ -93,7 +93,7 @@ let gameState = 'playing';
 let lastTime = 0;
 
 // Jugador
-const player = { x: 400, y: 250, radius: 12, speed: 210, color: 'rgb(0, 0, 255)' };
+const player = { x: 400, y: 250, radius: 12, speed: 240, color: 'rgb(0, 0, 255)' };
 
 // Configuración de cuadrícula para BFS (32x20 celdas de 25px)
 const CELL_SIZE = 25;
@@ -207,7 +207,7 @@ function spawnChaser() {
     x: chosen.x,
     y: chosen.y,
     radius: 12,
-    speed: 195,
+    speed: 160,
     color: 'rgb(255, 0, 0)',
     path: []
   };
