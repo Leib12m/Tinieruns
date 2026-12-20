@@ -150,9 +150,11 @@ let pathTimer = 0;
 const levelEl = document.getElementById('level');
 let currentLevel = 1;
 
-const levels = [
-  // PISO 1: Tu boceto original
+const levels = [const levels = [
+  // MUNDO 1: PRADERA (PR)
   {
+    id: 'PR_1',
+    world: 'Pradera',
     time: SURVIVAL_TIME,
     enemySpeed: 160,
     playerStart: { x: 400, y: 310 },
@@ -165,21 +167,23 @@ const levels = [
       { x: 625, y: 350, width: 25, height: 75 }
     ]
   },
-  // PISO 2: Pasillos alternos
   {
+    id: 'PR_2',
+    world: 'Pradera',
     time: SURVIVAL_TIME,
     enemySpeed: 175,
     playerStart: { x: 100, y: 100 },
     goal: { x: 675, y: 375, width: 100, height: 100 },
     walls: [
-      { x: 200, y: 0, width: 25, height: 225 },   // Muro izquierdo más corto (antes 325)
-      { x: 375, y: 0, width: 75, height: 100 },   // Nuevo muro superior central
-      { x: 400, y: 175, width: 25, height: 325 }, // Muro inferior central (igual)
-      { x: 600, y: 0, width: 25, height: 225 }    // Muro derecho más corto (antes 325)
+      { x: 200, y: 0, width: 25, height: 225 },
+      { x: 400, y: 0, width: 25, height: 100 },   // Muro superior centrado y fino (25px)
+      { x: 400, y: 175, width: 25, height: 325 },
+      { x: 600, y: 0, width: 25, height: 225 }
     ]
   },
-  // PISO 3: Sala central rodeada
   {
+    id: 'PR_3',
+    world: 'Pradera',
     time: SURVIVAL_TIME,
     enemySpeed: 190,
     playerStart: { x: 80, y: 420 },
@@ -193,7 +197,9 @@ const levels = [
       { x: 550, y: 300, width: 25, height: 75 }
     ]
   }
+  // Más adelante aquí mismo añades: { id: 'CV_1', world: 'Cueva', ... }
 ];
+
 
 let walls = [];
 let goal = { x: 350, y: 0, width: 100, height: 150, active: false };
@@ -283,13 +289,19 @@ function resolveWallCollisions(entity) {
   }
 }
 
-function loadLevel(levelNum) {
-  currentLevel = levelNum;
-  levelEl.textContent = currentLevel;
+function loadLevel(index) {
+  // Si supera el último piso creado, gana la Run
+  if (index >= levels.length) {
+    gameState = 'won';
+    statusEl.textContent = '¡RUN COMPLETADA!';
+    statusEl.style.color = '#00ff88';
+    return;
+  }
 
-  const lvl = levels[(currentLevel - 1) % levels.length];
-  const extraLoop = Math.floor((currentLevel - 1) / levels.length);
+  currentLevel = index;
+  const lvl = levels[currentLevel];
 
+  levelEl.textContent = lvl.id; // Muestra "PR_1", "PR_2", etc.
   walls = lvl.walls;
   goal = { ...lvl.goal, active: false };
   player.x = lvl.playerStart.x;
@@ -298,12 +310,11 @@ function loadLevel(levelNum) {
   timerEl.textContent = timeLeft.toFixed(1);
 
   gameState = 'playing';
-  statusEl.textContent = `PISO ${currentLevel}: ¡SOBREVIVE!`;
+  statusEl.textContent = `${lvl.id}: ¡SOBREVIVE!`;
   statusEl.style.color = '#61d8ff';
 
   buildGrid();
 
-  // Aparición aleatoria en una celda libre lejos del jugador
   let ex, ey;
   do {
     ex = Math.floor(Math.random() * (COLS - 2) + 1) * CELL_SIZE + 12.5;
@@ -317,7 +328,7 @@ function loadLevel(levelNum) {
     x: ex,
     y: ey,
     radius: 12,
-    speed: Math.min(220, lvl.enemySpeed + extraLoop * 12),
+    speed: lvl.enemySpeed,
     color: 'rgb(255, 0, 0)',
     path: []
   };
@@ -325,7 +336,7 @@ function loadLevel(levelNum) {
 }
 
 function resetGame() {
-  loadLevel(1);
+  loadLevel(0); // Empieza en el primer elemento (PR_1)
 }
 
 function update(dt) {
@@ -492,7 +503,7 @@ function draw() {
     ctx.fillText(gameState === 'won' ? '¡HAS ESCAPADO!' : 'GAME OVER', canvas.width / 2, canvas.height / 2 - 10);
     ctx.fillStyle = '#f4f8ff';
     ctx.font = '18px Segoe UI, sans-serif';
-    ctx.fillText(`Llegaste hasta el Piso ${currentLevel} · Pulsa "Reiniciar"`, canvas.width / 2, canvas.height / 2 + 30);
+    ctx.fillText(`Llegaste hasta el Piso ${levels[currentLevel].id} · Pulsa "Reiniciar"`, canvas.width / 2, canvas.height / 2 + 30);
   }
 }
 
@@ -560,11 +571,22 @@ devInput.addEventListener('keydown', e => {
       case 'help':
         logDev('Comandos: <b>level [n]</b>, <b>abrir</b>, <b>god</b>, <b>speed [n]</b>, <b>enemigo [n]</b>, <b>clear</b>, <b>lock</b>');
         break;
-      case 'level':
-        const n = parseInt(arg);
-        if (n > 0) { loadLevel(n); logDev(`Saltando al piso ${n}`); }
-        else logDev('Uso: level 2');
+            case 'level':
+        if (!arg) { logDev('Uso: level PR_2 o level 2'); break; }
+        const idxByName = levels.findIndex(l => l.id.toLowerCase() === arg.toLowerCase());
+        const idxByNum = parseInt(arg) - 1;
+
+        if (idxByName !== -1) {
+          loadLevel(idxByName);
+          logDev(`Saltando a ${levels[idxByName].id}`);
+        } else if (!isNaN(idxByNum) && idxByNum >= 0 && idxByNum < levels.length) {
+          loadLevel(idxByNum);
+          logDev(`Saltando a ${levels[idxByNum].id}`);
+        } else {
+          logDev(`Nivel no encontrado. Disponibles: ${levels.map(l => l.id).join(', ')}`);
+        }
         break;
+
       case 'abrir':
         timeLeft = 0; goal.active = true; timerEl.textContent = '0.0';
         statusEl.textContent = '¡SUBE AL ASCENSOR VERDE!'; statusEl.style.color = '#00ff88';
