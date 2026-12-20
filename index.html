@@ -64,6 +64,43 @@
     transition: 0.15s;
   }
   button:hover { filter: brightness(1.25); box-shadow: 0 0 12px var(--glow); }
+
+
+
+  #devConsole {
+    display: none;
+    position: fixed;
+    top: 10px;
+    left: 50%;
+    transform: translateX(-50%);
+    width: 600px;
+    max-width: 95vw;
+    background: rgba(10, 15, 28, 0.95);
+    border: 1px solid #00ff88;
+    border-radius: 8px;
+    padding: 10px;
+    z-index: 100;
+    font-family: monospace;
+    box-shadow: 0 8px 25px rgba(0, 0, 0, 0.8);
+  }
+  #devLog {
+    max-height: 110px;
+    overflow-y: auto;
+    font-size: 12px;
+    color: #9fb4d6;
+    margin-bottom: 6px;
+  }
+  #devInput {
+    width: 100%;
+    background: #060913;
+    border: 1px solid #293c5e;
+    color: #00ff88;
+    padding: 6px 8px;
+    font-family: monospace;
+    outline: none;
+  }
+
+  
 </style>
 </head>
 <body>
@@ -79,6 +116,13 @@
 </header>
 
 <canvas id="gameCanvas" width="800" height="500"></canvas>
+
+<div id="devConsole">
+  <div id="devLog">Acceso restringido. Introduce la clave o pulsa <b>F2</b> para cerrar.</div>
+  <input id="devInput" type="password" placeholder="Contraseña de desarrollador..." autocomplete="off">
+</div>
+
+
 <div class="controls-hint">Usa las <b>Flechas</b> o <b>W A S D</b> para moverte. Esquiva al enemigo perseguidor hasta que se abra la salida verde.</div>
 
 <script>
@@ -128,9 +172,10 @@ const levels = [
     playerStart: { x: 100, y: 100 },
     goal: { x: 675, y: 375, width: 100, height: 100 },
     walls: [
-      { x: 200, y: 0, width: 25, height: 325 },
-      { x: 400, y: 175, width: 25, height: 325 },
-      { x: 600, y: 0, width: 25, height: 325 }
+      { x: 200, y: 0, width: 25, height: 225 },   // Muro izquierdo más corto (antes 325)
+      { x: 375, y: 0, width: 75, height: 100 },   // Nuevo muro superior central
+      { x: 400, y: 175, width: 25, height: 325 }, // Muro inferior central (igual)
+      { x: 600, y: 0, width: 25, height: 225 }    // Muro derecho más corto (antes 325)
     ]
   },
   // PISO 3: Sala central rodeada
@@ -341,7 +386,7 @@ function update(dt) {
     }
     resolveWallCollisions(chaser);
 
-    if (Math.hypot(player.x - chaser.x, player.y - chaser.y) < player.radius + chaser.radius) {
+    if (!godMode && Math.hypot(player.x - chaser.x, player.y - chaser.y) < player.radius + chaser.radius) {
       gameState = 'lost';
       statusEl.textContent = '¡TE HAN ATRAPADO!';
       statusEl.style.color = '#ff4769';
@@ -447,7 +492,7 @@ function draw() {
     ctx.fillText(gameState === 'won' ? '¡HAS ESCAPADO!' : 'GAME OVER', canvas.width / 2, canvas.height / 2 - 10);
     ctx.fillStyle = '#f4f8ff';
     ctx.font = '18px Segoe UI, sans-serif';
-    ctx.fillText('Llegaste hasta el Piso ${currentLevel} · Pulsa "Reiniciar"', canvas.width / 2, canvas.height / 2 + 30);
+    ctx.fillText(`Llegaste hasta el Piso ${currentLevel} · Pulsa "Reiniciar"`, canvas.width / 2, canvas.height / 2 + 30);
   }
 }
 
@@ -462,6 +507,96 @@ function gameLoop(timestamp) {
 
 resetGame();
 requestAnimationFrame(gameLoop);
+
+
+// --- CONSOLA DE DESARROLLADOR (Abrir/Cerrar con F2) ---
+const devConsole = document.getElementById('devConsole');
+const devInput = document.getElementById('devInput');
+const devLog = document.getElementById('devLog');
+let godMode = false;
+
+function logDev(msg) {
+  devLog.innerHTML += `<div>> ${msg}</div>`;
+  devLog.scrollTop = devLog.scrollHeight;
+}
+
+window.addEventListener('keydown', e => {
+  if (e.key === 'F2') {
+    e.preventDefault();
+    const isOpen = devConsole.style.display === 'block';
+    devConsole.style.display = isOpen ? 'none' : 'block';
+    if (!isOpen) devInput.focus();
+  }
+});
+
+const DEV_PASS = 'Factorio4Ever'; // <-- Cambia esto por tu contraseña secreta
+let devUnlocked = false;
+
+devInput.addEventListener('keydown', e => {
+  e.stopPropagation();
+  if (e.key === 'Enter') {
+    const raw = devInput.value.trim();
+    if (!raw) return;
+    devInput.value = '';
+
+    // 1. Comprobar contraseña si aún no está desbloqueada
+    if (!devUnlocked) {
+      if (raw === DEV_PASS) {
+        devUnlocked = true;
+        devInput.type = 'text';
+        devInput.placeholder = 'Escribe un comando y pulsa Enter...';
+        devLog.innerHTML = '';
+        logDev('Acceso concedido. Escribe <b>help</b> para ver los comandos.');
+      } else {
+        logDev('<span style="color:#ff4769">Contraseña incorrecta.</span>');
+      }
+      return;
+    }
+
+    // 2. Ejecutar comandos una vez desbloqueada
+    const [cmd, arg] = raw.toLowerCase().split(' ');
+
+    switch (cmd) {
+      case 'help':
+        logDev('Comandos: <b>level [n]</b>, <b>abrir</b>, <b>god</b>, <b>speed [n]</b>, <b>enemigo [n]</b>, <b>clear</b>, <b>lock</b>');
+        break;
+      case 'level':
+        const n = parseInt(arg);
+        if (n > 0) { loadLevel(n); logDev(`Saltando al piso ${n}`); }
+        else logDev('Uso: level 2');
+        break;
+      case 'abrir':
+        timeLeft = 0; goal.active = true; timerEl.textContent = '0.0';
+        statusEl.textContent = '¡SUBE AL ASCENSOR VERDE!'; statusEl.style.color = '#00ff88';
+        logDev('Ascensor abierto.');
+        break;
+      case 'god':
+        godMode = !godMode;
+        logDev(`Modo invencible: ${godMode ? 'ACTIVADO' : 'DESACTIVADO'}`);
+        break;
+      case 'speed':
+        if (!isNaN(arg)) { player.speed = Number(arg); logDev(`Velocidad jugador: ${player.speed}`); }
+        break;
+      case 'enemigo':
+        if (!isNaN(arg) && chaser) { chaser.speed = Number(arg); logDev(`Velocidad enemigo: ${chaser.speed}`); }
+        break;
+      case 'clear':
+        devLog.innerHTML = '';
+        break;
+      case 'lock':
+        devUnlocked = false;
+        devInput.type = 'password';
+        devInput.placeholder = 'Contraseña de desarrollador...';
+        devLog.innerHTML = 'Consola bloqueada.';
+        break;
+      default:
+        logDev(`Comando desconocido: "${cmd}". Escribe help.`);
+    }
+  }
+});
+
+
+
 </script>
 </body>
 </html>
