@@ -71,6 +71,7 @@
 <header>
   <div class="title">TINIE <span>RUNS </span></div>
   <div class="hud">
+    <div>PISO: <span id="level">1</span></div>
     <div>TIEMPO: <span id="timer">15.0</span>s</div>
     <div id="status">¡SOBREVIVE!</div>
     <button onclick="resetGame()">Reiniciar</button>
@@ -102,17 +103,55 @@ const ROWS = canvas.height / CELL_SIZE;
 let grid = [];
 let pathTimer = 0;
 
-// Muros según tu boceto
-const walls = [
-  { x: 250, y: 0, width: 100, height: 150 },   // Bloque superior izquierdo
-  { x: 550, y: 0, width: 125, height: 150 },   // Bloque superior derecho
-  { x: 150, y: 200, width: 25, height: 225 },  // Pared izquierda de la U
-  { x: 150, y: 400, width: 500, height: 25 },  // Base inferior de la U
-  { x: 625, y: 350, width: 25, height: 75 }    // Borde derecho de la U
+const levelEl = document.getElementById('level');
+let currentLevel = 1;
+
+const levels = [
+  // PISO 1: Tu boceto original
+  {
+    time: SURVIVAL_TIME,
+    enemySpeed: 160,
+    playerStart: { x: 400, y: 310 },
+    goal: { x: 350, y: 0, width: 100, height: 150 },
+    walls: [
+      { x: 250, y: 0, width: 100, height: 150 },
+      { x: 550, y: 0, width: 125, height: 150 },
+      { x: 150, y: 200, width: 25, height: 225 },
+      { x: 150, y: 400, width: 500, height: 25 },
+      { x: 625, y: 350, width: 25, height: 75 }
+    ]
+  },
+  // PISO 2: Pasillos alternos
+  {
+    time: SURVIVAL_TIME,
+    enemySpeed: 175,
+    playerStart: { x: 100, y: 100 },
+    goal: { x: 675, y: 375, width: 100, height: 100 },
+    walls: [
+      { x: 200, y: 0, width: 25, height: 325 },
+      { x: 400, y: 175, width: 25, height: 325 },
+      { x: 600, y: 0, width: 25, height: 325 }
+    ]
+  },
+  // PISO 3: Sala central rodeada
+  {
+    time: SURVIVAL_TIME,
+    enemySpeed: 190,
+    playerStart: { x: 80, y: 420 },
+    goal: { x: 350, y: 200, width: 100, height: 100 },
+    walls: [
+      { x: 225, y: 125, width: 350, height: 25 },
+      { x: 225, y: 350, width: 350, height: 25 },
+      { x: 225, y: 125, width: 25, height: 75 },
+      { x: 225, y: 300, width: 25, height: 75 },
+      { x: 550, y: 125, width: 25, height: 75 },
+      { x: 550, y: 300, width: 25, height: 75 }
+    ]
+  }
 ];
 
-// Meta / Ascensor (en el hueco superior entre los bloques)
-const goal = { x: 350, y: 0, width: 100, height: 150, active: false };
+let walls = [];
+let goal = { x: 350, y: 0, width: 100, height: 150, active: false };
 
 // Enemigo perseguidor único
 let chaser = null;
@@ -199,15 +238,41 @@ function resolveWallCollisions(entity) {
   }
 }
 
-function spawnChaser() {
-  const spawns = [{ x: 60, y: 440 }, { x: 740, y: 440 }, { x: 60, y: 60 }, { x: 740, y: 60 }];
-  const chosen = spawns[Math.floor(Math.random() * spawns.length)];
+function loadLevel(levelNum) {
+  currentLevel = levelNum;
+  levelEl.textContent = currentLevel;
+
+  const lvl = levels[(currentLevel - 1) % levels.length];
+  const extraLoop = Math.floor((currentLevel - 1) / levels.length);
+
+  walls = lvl.walls;
+  goal = { ...lvl.goal, active: false };
+  player.x = lvl.playerStart.x;
+  player.y = lvl.playerStart.y;
+  timeLeft = lvl.time;
+  timerEl.textContent = timeLeft.toFixed(1);
+
+  gameState = 'playing';
+  statusEl.textContent = `PISO ${currentLevel}: ¡SOBREVIVE!`;
+  statusEl.style.color = '#61d8ff';
+
+  buildGrid();
+
+  // Aparición aleatoria en una celda libre lejos del jugador
+  let ex, ey;
+  do {
+    ex = Math.floor(Math.random() * (COLS - 2) + 1) * CELL_SIZE + 12.5;
+    ey = Math.floor(Math.random() * (ROWS - 2) + 1) * CELL_SIZE + 12.5;
+  } while (
+    grid[Math.floor(ey / CELL_SIZE)][Math.floor(ex / CELL_SIZE)] === 1 ||
+    Math.hypot(ex - player.x, ey - player.y) < 250
+  );
 
   chaser = {
-    x: chosen.x,
-    y: chosen.y,
+    x: ex,
+    y: ey,
     radius: 12,
-    speed: 160,
+    speed: Math.min(220, lvl.enemySpeed + extraLoop * 12),
     color: 'rgb(255, 0, 0)',
     path: []
   };
@@ -215,15 +280,7 @@ function spawnChaser() {
 }
 
 function resetGame() {
-  buildGrid();
-  player.x = 400;
-  player.y = 310;
-  timeLeft = SURVIVAL_TIME;
-  goal.active = false;
-  gameState = 'playing';
-  statusEl.textContent = '¡SOBREVIVE!';
-  statusEl.style.color = '#61d8ff';
-  spawnChaser();
+  loadLevel(1);
 }
 
 function update(dt) {
@@ -291,12 +348,11 @@ function update(dt) {
     }
   }
 
-  // 4. Entrada al ascensor
+    // 4. Entrada al ascensor -> Subir al siguiente piso
   if (goal.active && player.x > goal.x && player.x < goal.x + goal.width && player.y > goal.y && player.y < goal.y + goal.height) {
-    gameState = 'won';
-    statusEl.textContent = '¡ESCAPASTE EN EL ASCENSOR!';
-    statusEl.style.color = '#00ff88';
+    loadLevel(currentLevel + 1);
   }
+
 }
 
 function crearPatronPradera() {
@@ -391,7 +447,7 @@ function draw() {
     ctx.fillText(gameState === 'won' ? '¡HAS ESCAPADO!' : 'GAME OVER', canvas.width / 2, canvas.height / 2 - 10);
     ctx.fillStyle = '#f4f8ff';
     ctx.font = '18px Segoe UI, sans-serif';
-    ctx.fillText('Pulsa "Reiniciar" arriba para volver a jugar', canvas.width / 2, canvas.height / 2 + 30);
+    ctx.fillText('Llegaste hasta el Piso ${currentLevel} · Pulsa "Reiniciar"', canvas.width / 2, canvas.height / 2 + 30);
   }
 }
 
