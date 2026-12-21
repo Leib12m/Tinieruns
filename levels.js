@@ -24,7 +24,7 @@ const LEVELS_DATA = [
     goal: { x: 675, y: 375, width: 100, height: 100 },
     walls: [
       { x: 200, y: 0, width: 25, height: 225 },
-      { x: 400, y: 0, width: 25, height: 100 },
+      { x: 200, y: 0, width: 250, height: 25 },
       { x: 400, y: 175, width: 25, height: 325 },
       { x: 600, y: 0, width: 25, height: 225 }
     ]
