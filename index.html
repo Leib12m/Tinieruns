@@ -332,25 +332,19 @@ function resetGame() {
 
 function update(dt) {
   if (gameState !== 'playing') return;
-  if (invulnTimer > 0) invulnTimer -= dt; // <-- Añade esta línea
+  if (invulnTimer > 0) invulnTimer -= dt;
 
-  // ... (mantén igual los pasos 1 y 2) ...
-
-  // Dentro del paso 3 (if (chaser)), sustituye el choque con el jugador por esto:
-    if (!godMode && invulnTimer <= 0 && Math.hypot(player.x - chaser.x, player.y - chaser.y) < player.radius + chaser.radius) {
-      lives--;
-      actualizarVidasHUD();
-
-      if (lives <= 0) {
-        gameState = 'lost';
-        statusEl.textContent = '¡TE HAN ATRAPADO!';
-        statusEl.style.color = '#ff4769';
-      } else {
-        invulnTimer = 2.0; // 2 segundos de inmunidad para escapar
-        statusEl.textContent = '¡CUIDADO! ¡TE QUEDAN ' + lives + '!';
-        statusEl.style.color = '#ffaa00';
-      }
+  // 1. Temporizador
+  if (!goal.active) {
+    timeLeft -= dt;
+    if (timeLeft <= 0) {
+      timeLeft = 0;
+      goal.active = true;
+      statusEl.textContent = '¡SUBE AL ASCENSOR VERDE!';
+      statusEl.style.color = '#00ff88';
     }
+    timerEl.textContent = timeLeft.toFixed(1);
+  }
 
   // 2. Movimiento del jugador + choque con muros
   let dx = 0, dy = 0;
@@ -395,19 +389,29 @@ function update(dt) {
     }
     resolveWallCollisions(chaser);
 
-    if (!godMode && Math.hypot(player.x - chaser.x, player.y - chaser.y) < player.radius + chaser.radius) {
-      gameState = 'lost';
-      statusEl.textContent = '¡TE HAN ATRAPADO!';
-      statusEl.style.color = '#ff4769';
+    // Choque único con sistema de 3 vidas
+    if (!godMode && invulnTimer <= 0 && Math.hypot(player.x - chaser.x, player.y - chaser.y) < player.radius + chaser.radius) {
+      lives--;
+      actualizarVidasHUD();
+
+      if (lives <= 0) {
+        gameState = 'lost';
+        statusEl.textContent = '¡TE HAN ATRAPADO!';
+        statusEl.style.color = '#ff4769';
+      } else {
+        invulnTimer = 2.0; // 2 segundos de inmunidad para escapar
+        statusEl.textContent = '¡CUIDADO! ¡TE QUEDAN ' + lives + '!';
+        statusEl.style.color = '#ffaa00';
+      }
     }
   }
 
-    // 4. Entrada al ascensor -> Subir al siguiente piso
+  // 4. Entrada al ascensor -> Subir al siguiente piso
   if (goal.active && player.x > goal.x && player.x < goal.x + goal.width && player.y > goal.y && player.y < goal.y + goal.height) {
     loadLevel(currentLevel + 1);
   }
-
 }
+
 
 function crearPatronBioma(base, cuadro, luz, sombra) {
   const tile = document.createElement('canvas');
