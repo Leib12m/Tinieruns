@@ -41,7 +41,20 @@
   }
   .title { font-weight: 900; letter-spacing: 1.5px; text-shadow: 0 0 12px var(--glow); }
   .title span { color: var(--accent); }
-  .hud { display: flex; gap: 20px; font-weight: bold; font-size: 16px; }
+    .hud { 
+    display: flex; 
+    align-items: center; 
+    gap: 20px; 
+    font-weight: bold; 
+    font-size: 16px; 
+  }
+  .heart-icon {
+    width: 24px;
+    height: 24px;
+    vertical-align: middle;
+    margin-right: 4px;
+  }
+
   #status { color: var(--accent); }
   canvas {
     background: #090e1d;
@@ -108,6 +121,7 @@
 <header>
   <div class="title">TINIE <span>RUNS </span></div>
   <div class="hud">
+    <div id="lives"></div>
     <div>PISO: <span id="level">1</span></div>
     <div>TIEMPO: <span id="timer">15.0</span>s</div>
     <div id="status">¡SOBREVIVE!</div>
@@ -135,6 +149,24 @@ const canvas = document.getElementById('gameCanvas');
 const ctx = canvas.getContext('2d');
 const timerEl = document.getElementById('timer');
 const statusEl = document.getElementById('status');
+
+const livesEl = document.getElementById('lives');
+  let lives = 3;
+  let invulnTimer = 0;
+
+  function actualizarVidasHUD() {
+    let html = '';
+    for (let i = 0; i < 3; i++) {
+      if (i < lives) {
+       html += '<img src="textures/icons/heart/corazon.png" class="heart-icon" alt="Vida">';
+     } else {
+        // Corazón apagado cuando pierdes una vida
+        html += '<img src="textures/icons/heart/corazon.png" class="heart-icon" style="opacity: 0.2; filter: grayscale(100%);" alt="Perdida">';
+     }
+    }
+   livesEl.innerHTML = html;
+  }
+
 
 // Configuración del juego
 const SURVIVAL_TIME = 60.0;
@@ -291,23 +323,34 @@ function loadLevel(index) {
 }
 
 function resetGame() {
-  loadLevel(0); // Empieza en el primer elemento (PR_1)
+  lives = 3;
+  invulnTimer = 0;
+  actualizarVidasHUD();
+  loadLevel(0);
 }
+
 
 function update(dt) {
   if (gameState !== 'playing') return;
+  if (invulnTimer > 0) invulnTimer -= dt; // <-- Añade esta línea
 
-  // 1. Temporizador
-  if (!goal.active) {
-    timeLeft -= dt;
-    if (timeLeft <= 0) {
-      timeLeft = 0;
-      goal.active = true;
-      statusEl.textContent = '¡SUBE AL ASCENSOR VERDE!';
-      statusEl.style.color = '#00ff88';
+  // ... (mantén igual los pasos 1 y 2) ...
+
+  // Dentro del paso 3 (if (chaser)), sustituye el choque con el jugador por esto:
+    if (!godMode && invulnTimer <= 0 && Math.hypot(player.x - chaser.x, player.y - chaser.y) < player.radius + chaser.radius) {
+      lives--;
+      actualizarVidasHUD();
+
+      if (lives <= 0) {
+        gameState = 'lost';
+        statusEl.textContent = '¡TE HAN ATRAPADO!';
+        statusEl.style.color = '#ff4769';
+      } else {
+        invulnTimer = 2.0; // 2 segundos de inmunidad para escapar
+        statusEl.textContent = '¡CUIDADO! ¡TE QUEDAN ' + lives + '!';
+        statusEl.style.color = '#ffaa00';
+      }
     }
-    timerEl.textContent = timeLeft.toFixed(1);
-  }
 
   // 2. Movimiento del jugador + choque con muros
   let dx = 0, dy = 0;
@@ -475,15 +518,18 @@ function draw() {
     ctx.restore();
   }
 
-  // Dibujar jugador
-  ctx.save();
-  ctx.beginPath();
-  ctx.arc(player.x, player.y, player.radius, 0, Math.PI * 2);
-  ctx.fillStyle = player.color;
-  ctx.shadowBlur = 18;
-  ctx.shadowColor = player.color;
-  ctx.fill();
-  ctx.restore();
+    // Dibujar jugador :
+  if (invulnTimer <= 0 || Math.floor(invulnTimer * 10) % 2 === 0) {
+    ctx.save();
+    ctx.beginPath();
+    ctx.arc(player.x, player.y, player.radius, 0, Math.PI * 2);
+    ctx.fillStyle = player.color;
+    ctx.shadowBlur = 18;
+    ctx.shadowColor = player.color;
+    ctx.fill();
+    ctx.restore();
+  }
+
 
   // Mensaje final en pantalla
   if (gameState === 'won' || gameState === 'lost') {
